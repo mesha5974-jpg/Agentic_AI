@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14162b">
+<title>Daybreak — Alarm, Timer & Stopwatch</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root{
+  --bg-night:#14162b;
+  --bg-night-2:#1b1e3d;
+  --bg-card:#1e2142;
+  --bg-card-hover:#262a52;
+  --accent-amber:#f2a65a;
+  --accent-amber-dim:#c9803e;
+  --accent-coral:#f0827d;
+  --text-cream:#f6f1e7;
+  --text-muted:#9498be;
+  --text-faint:#5c6089;
+  --border-subtle:rgba(246,241,231,0.08);
+  --border-strong:rgba(246,241,231,0.16);
+  --danger:#e0685f;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+
+html,body{height:100%;}
+
+body{
+  min-height:100vh;
+  font-family:'Inter',sans-serif;
+  background:
+    radial-gradient(ellipse 900px 500px at 50% 120%, rgba(242,166,90,0.16), transparent 60%),
+    linear-gradient(180deg, var(--bg-night) 0%, var(--bg-night-2) 55%, #201c3a 100%);
+  color:var(--text-cream);
+  display:flex;
+  justify-content:center;
+}
+
+.app{
+  width:100%;
+  max-width:440px;
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  padding-bottom:calc(78px + env(safe-area-inset-bottom));
+}
+
+/* ---------- Top bar ---------- */
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:calc(18px + env(safe-area-inset-top)) 20px 14px;
+}
+.topbar .brand{
+  font-family:'Fraunces',serif;
+  font-size:16px;
+  letter-spacing:0.02em;
+  color:var(--text-cream);
+  font-weight:500;
+}
+.topbar .brand span{color:var(--accent-amber);}
+.topbar .clock{
+  font-family:'JetBrains Mono',monospace;
+  font-size:12.5px;
+  color:var(--text-faint);
+  letter-spacing:0.03em;
+}
+
+.tab-content{
+  flex:1;
+  padding:6px 20px 20px;
+}
+.tab-panel{display:none;}
+.tab-panel.active{display:block;}
+
+/* ---------- Alarm tab: analog clock ---------- */
+.header{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding-bottom:24px;
+  margin-bottom:22px;
+  border-bottom:1px solid var(--border-subtle);
+}
+.clock-face{
+  width:140px;height:140px;
+  border-radius:50%;
+  position:relative;
+  background:radial-gradient(circle at 50% 40%, #2a2d55, #1a1c38 75%);
+  box-shadow:0 0 0 1px var(--border-subtle), 0 20px 50px -20px rgba(242,166,90,0.35), inset 0 2px 8px rgba(255,255,255,0.04);
+  margin-bottom:14px;
+}
+.tick{position:absolute;width:2px;height:7px;background:var(--text-faint);left:50%;top:5px;transform-origin:1px 65px;}
+.tick.hour{background:var(--accent-amber);height:9px;}
+.hand{position:absolute;left:50%;bottom:50%;transform-origin:50% 100%;border-radius:4px;}
+.hand-hour{width:4px;height:36px;background:var(--text-cream);margin-left:-2px;}
+.hand-minute{width:3px;height:50px;background:var(--text-cream);margin-left:-1.5px;}
+.hand-second{width:1.5px;height:55px;background:var(--accent-coral);margin-left:-0.75px;}
+.clock-center{position:absolute;width:9px;height:9px;background:var(--accent-amber);border-radius:50%;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 0 8px rgba(242,166,90,0.8);}
+.next-alarm{margin-top:12px;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.03em;color:var(--text-faint);text-align:center;}
+.next-alarm b{color:var(--accent-coral);font-weight:500;}
+
+.section-label{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.16em;color:var(--text-faint);text-transform:uppercase;margin-bottom:14px;}
+
+/* ---------- Alarm list ---------- */
+.alarm-list{display:flex;flex-direction:column;gap:10px;margin-bottom:20px;}
+.alarm-card{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:16px;padding:16px 16px 14px;transition:background 0.2s, border-color 0.2s;}
+.alarm-card.disabled{opacity:0.5;}
+.alarm-card:hover{background:var(--bg-card-hover);}
+.alarm-top{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.alarm-time-wrap{display:flex;align-items:baseline;gap:10px;cursor:pointer;flex:1;min-width:0;}
+.alarm-time{font-family:'Fraunces',serif;font-size:28px;font-weight:500;letter-spacing:0.01em;white-space:nowrap;}
+.alarm-meta{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.alarm-label{font-size:13px;color:var(--text-cream);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.alarm-days{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:0.08em;color:var(--text-faint);}
+
+.switch{position:relative;width:44px;height:25px;border-radius:20px;background:#33375f;border:1px solid var(--border-subtle);cursor:pointer;flex-shrink:0;transition:background 0.25s;}
+.switch.on{background:linear-gradient(90deg, var(--accent-amber-dim), var(--accent-amber));}
+.switch-knob{position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:var(--text-cream);transition:transform 0.25s;box-shadow:0 1px 3px rgba(0,0,0,0.4);}
+.switch.on .switch-knob{transform:translateX(19px);}
+
+.alarm-actions{display:flex;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border-subtle);}
+.alarm-actions button{flex:1;font-family:'Inter',sans-serif;font-size:12.5px;font-weight:600;padding:9px 0;border-radius:10px;border:1px solid var(--border-subtle);background:transparent;color:var(--text-muted);cursor:pointer;}
+.alarm-actions button:hover{border-color:var(--border-strong);color:var(--text-cream);}
+.alarm-actions button.delete:hover{border-color:var(--danger);color:var(--danger);}
+
+.empty-state{text-align:center;padding:32px 16px;color:var(--text-faint);font-size:13px;border:1px dashed var(--border-subtle);border-radius:16px;}
+.empty-state span{display:block;font-family:'Fraunces',serif;font-size:16px;color:var(--text-muted);margin-bottom:6px;}
+
+.add-btn{width:100%;padding:14px;border-radius:14px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--accent-amber);font-family:'Inter',sans-serif;font-weight:600;font-size:14px;cursor:pointer;}
+.add-btn:hover{background:var(--bg-card-hover);border-color:var(--border-strong);}
+
+.form-card{background:var(--bg-card);border:1px solid var(--border-strong);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:16px;}
+.field label{display:block;font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-faint);margin-bottom:8px;}
+.field input[type="time"], .field input[type="text"], .field select{
+  width:100%;background:var(--bg-night);border:1px solid var(--border-subtle);border-radius:10px;padding:11px 12px;color:var(--text-cream);font-family:'Inter',sans-serif;font-size:15px;
+  -webkit-appearance:none; appearance:none;
+}
+.field select{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239498be'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 14px center; padding-right:32px;
+}
+.field input[type="time"]{font-family:'JetBrains Mono',monospace;font-size:18px;}
+.field input:focus, .field select:focus{outline:2px solid var(--accent-amber-dim);outline-offset:1px;}
+.field-row{display:flex;gap:10px;align-items:flex-end;}
+.field-row .field{flex:1;}
+
+.sound-row{display:flex;gap:8px;}
+.sound-row select{flex:1;}
+.preview-btn{
+  padding:0 16px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-night);color:var(--text-muted);font-family:'Inter',sans-serif;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.preview-btn:hover{color:var(--accent-amber);border-color:var(--accent-amber-dim);}
+
+.day-picker{display:flex;gap:6px;}
+.day-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-night);color:var(--text-muted);font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:500;cursor:pointer;transition:all 0.15s;}
+.day-btn.active{background:var(--accent-amber);border-color:var(--accent-amber);color:#1a1200;}
+
+.form-actions{display:flex;gap:10px;margin-top:2px;}
+.form-actions button{flex:1;padding:12px;border-radius:10px;font-family:'Inter',sans-serif;font-weight:600;font-size:14px;cursor:pointer;border:1px solid transparent;}
+.btn-save{background:var(--accent-amber);color:#1a1200;}
+.btn-save:hover{background:#f5b471;}
+.btn-cancel{background:transparent;border-color:var(--border-subtle);color:var(--text-muted);}
+.btn-cancel:hover{border-color:var(--border-strong);color:var(--text-cream);}
+
+/* ---------- Timer tab ---------- */
+.timer-wrap{display:flex;flex-direction:column;align-items:center;padding:12px 0 24px;}
+.timer-ring-wrap{position:relative;width:240px;height:240px;margin-bottom:26px;}
+.timer-ring-wrap svg{width:100%;height:100%;transform:rotate(-90deg);}
+.ring-bg{fill:none;stroke:var(--border-subtle);stroke-width:10;}
+.ring-progress{fill:none;stroke:var(--accent-amber);stroke-width:10;stroke-linecap:round;transition:stroke-dashoffset 0.25s linear;}
+.timer-display{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.timer-display .t{font-family:'Fraunces',serif;font-size:40px;font-weight:500;font-variant-numeric:tabular-nums;}
+.timer-display .status{margin-top:4px;font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-faint);}
+
+.timer-inputs{display:flex;gap:10px;align-items:center;margin-bottom:18px;}
+.timer-inputs .unit{display:flex;flex-direction:column;align-items:center;gap:6px;}
+.timer-inputs input{
+  width:64px;text-align:center;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:12px;padding:12px 4px;color:var(--text-cream);font-family:'JetBrains Mono',monospace;font-size:22px;
+}
+.timer-inputs input:focus{outline:2px solid var(--accent-amber-dim);}
+.timer-inputs label{font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-faint);}
+.timer-inputs .colon{font-family:'Fraunces',serif;font-size:24px;color:var(--text-faint);padding-bottom:22px;}
+
+.presets{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-bottom:20px;}
+.preset-chip{padding:8px 14px;border-radius:20px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-muted);font-family:'Inter',sans-serif;font-size:12.5px;font-weight:600;cursor:pointer;}
+.preset-chip:hover{border-color:var(--accent-amber-dim);color:var(--accent-amber);}
+
+.timer-controls{display:flex;gap:12px;width:100%;}
+.timer-controls button{flex:1;padding:14px;border-radius:14px;font-family:'Inter',sans-serif;font-weight:700;font-size:14px;cursor:pointer;border:1px solid transparent;}
+.btn-primary{background:var(--accent-amber);color:#1a1200;}
+.btn-primary:hover{background:#f5b471;}
+.btn-secondary{background:var(--bg-card);color:var(--text-cream);border-color:var(--border-strong);}
+.btn-secondary:hover{background:var(--bg-card-hover);}
+.btn-secondary:disabled, .btn-primary:disabled{opacity:0.4;cursor:not-allowed;}
+
+.settings-row{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:20px;}
+.settings-row select{
+  background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:10px;padding:8px 30px 8px 12px;color:var(--text-muted);font-family:'Inter',sans-serif;font-size:12.5px;
+  -webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%239498be'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 12px center;
+}
+.icon-btn{width:34px;height:34px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--bg-card);color:var(--text-muted);cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.icon-btn:hover{color:var(--accent-amber);border-color:var(--accent-amber-dim);}
+.icon-btn svg{width:16px;height:16px;}
+
+/* ---------- Stopwatch tab ---------- */
+.sw-wrap{display:flex;flex-direction:column;align-items:center;padding:20px 0 10px;}
+.sw-time{font-family:'Fraunces',serif;font-size:52px;font-weight:500;font-variant-numeric:tabular-nums;margin-bottom:4px;}
+.sw-centis{font-family:'JetBrains Mono',monospace;font-size:16px;color:var(--text-faint);margin-bottom:26px;}
+.sw-controls{display:flex;gap:12px;width:100%;margin-bottom:24px;}
+.sw-controls button{flex:1;padding:14px;border-radius:14px;font-family:'Inter',sans-serif;font-weight:700;font-size:14px;cursor:pointer;border:1px solid transparent;}
+.btn-lap{background:var(--bg-card);color:var(--text-cream);border-color:var(--border-strong);}
+.btn-lap:hover{background:var(--bg-card-hover);}
+.btn-lap:disabled{opacity:0.4;cursor:not-allowed;}
+.btn-stopwatch-stop{background:var(--accent-coral);color:#2a0e0c;}
+.btn-stopwatch-stop:hover{background:#f39790;}
+
+.lap-list{width:100%;display:flex;flex-direction:column;gap:8px;}
+.lap-row{display:flex;align-items:center;justify-content:space-between;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:12px;padding:12px 14px;font-family:'JetBrains Mono',monospace;font-size:13px;}
+.lap-row .lap-num{color:var(--text-faint);width:44px;}
+.lap-row .lap-time{color:var(--text-cream);}
+.lap-row.fastest .lap-time{color:var(--accent-amber);}
+.lap-row.slowest .lap-time{color:var(--accent-coral);}
+
+/* ---------- Bottom tab bar ---------- */
+.tabbar{
+  position:fixed;
+  bottom:0;left:0;right:0;
+  display:flex;
+  justify-content:center;
+  padding-bottom:env(safe-area-inset-bottom);
+  background:rgba(20,22,43,0.85);
+  backdrop-filter:blur(14px);
+  border-top:1px solid var(--border-subtle);
+  z-index:50;
+}
+.tabbar-inner{
+  width:100%;max-width:440px;
+  display:flex;
+}
+.tab-btn{
+  flex:1;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  padding:12px 0 10px;
+  background:none;border:none;
+  color:var(--text-faint);
+  cursor:pointer;
+}
+.tab-btn svg{width:22px;height:22px;stroke:currentColor;}
+.tab-btn span{font-family:'Inter',sans-serif;font-size:10.5px;font-weight:600;letter-spacing:0.02em;}
+.tab-btn.active{color:var(--accent-amber);}
+
+/* ---------- Ringing overlay ---------- */
+.ring-overlay{
+  position:fixed;inset:0;
+  background:radial-gradient(ellipse at 50% 30%, rgba(242,166,90,0.25), transparent 60%), rgba(10,10,20,0.94);
+  backdrop-filter:blur(6px);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:100;opacity:0;pointer-events:none;transition:opacity 0.35s;
+  padding:20px;
+}
+.ring-overlay.show{opacity:1;pointer-events:all;}
+.ring-pulse{width:110px;height:110px;border-radius:50%;background:radial-gradient(circle, var(--accent-amber), var(--accent-coral));display:flex;align-items:center;justify-content:center;margin-bottom:26px;animation:pulse 1.4s ease-in-out infinite;box-shadow:0 0 60px rgba(242,166,90,0.5);}
+@keyframes pulse{0%,100%{transform:scale(1);}50%{transform:scale(1.08);}}
+.ring-pulse svg{width:44px;height:44px;}
+.ring-time{font-family:'Fraunces',serif;font-size:48px;font-weight:500;text-align:center;}
+.ring-label{font-size:15px;color:var(--text-muted);margin-top:6px;margin-bottom:32px;text-align:center;}
+.ring-actions{display:flex;gap:14px;}
+.ring-actions button{padding:14px 26px;border-radius:14px;font-family:'Inter',sans-serif;font-weight:700;font-size:14px;cursor:pointer;border:none;}
+.btn-snooze{background:var(--bg-card);color:var(--text-cream);border:1px solid var(--border-strong)!important;}
+.btn-snooze:hover{background:var(--bg-card-hover);}
+.btn-stop{background:var(--accent-coral);color:#2a0e0c;}
+.btn-stop:hover{background:#f39790;}
+
+@media (prefers-reduced-motion: reduce){
+  .ring-pulse{animation:none;}
+  *{transition:none!important;}
+}
+
+@media (max-width:360px){
+  .timer-ring-wrap{width:200px;height:200px;}
+  .clock-face{width:120px;height:120px;}
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="topbar">
+    <a href="index.html" style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--text-faint);text-decoration:none;">&larr; Drawer</a>
+    <div class="brand">Day<span>break</span></div>
+    <div class="clock" id="topClock">--:--:-- --</div>
+  </div>
+
+  <div class="tab-content">
+
+    <!-- ALARM TAB -->
+    <section class="tab-panel active" id="tab-alarm">
+      <div class="header">
+        <div class="clock-face" id="clockFace">
+          <div class="hand hand-hour" id="handHour"></div>
+          <div class="hand hand-minute" id="handMinute"></div>
+          <div class="hand hand-second" id="handSecond"></div>
+          <div class="clock-center"></div>
+        </div>
+        <div class="next-alarm" id="nextAlarmText">No alarms set</div>
+      </div>
+
+      <div class="section-label">Alarms</div>
+      <div class="alarm-list" id="alarmList"></div>
+      <div id="formArea"></div>
+    </section>
+
+    <!-- TIMER TAB -->
+    <section class="tab-panel" id="tab-timer">
+      <div class="timer-wrap">
+        <div class="timer-ring-wrap">
+          <svg viewBox="0 0 240 240">
+            <circle class="ring-bg" cx="120" cy="120" r="105"></circle>
+            <circle class="ring-progress" id="ringProgress" cx="120" cy="120" r="105" stroke-dasharray="659.7" stroke-dashoffset="659.7"></circle>
+          </svg>
+          <div class="timer-display">
+            <div class="t" id="timerDisplay">00:00:00</div>
+            <div class="status" id="timerStatus">Ready</div>
+          </div>
+        </div>
+
+        <div class="timer-inputs" id="timerInputs">
+          <div class="unit">
+            <input type="number" id="tHours" min="0" max="23" value="0">
+            <label>Hrs</label>
+          </div>
+          <div class="colon">:</div>
+          <div class="unit">
+            <input type="number" id="tMinutes" min="0" max="59" value="5">
+            <label>Min</label>
+          </div>
+          <div class="colon">:</div>
+          <div class="unit">
+            <input type="number" id="tSeconds" min="0" max="59" value="0">
+            <label>Sec</label>
+          </div>
+        </div>
+
+        <div class="presets">
+          <button class="preset-chip" data-preset="60">1 min</button>
+          <button class="preset-chip" data-preset="180">3 min</button>
+          <button class="preset-chip" data-preset="300">5 min</button>
+          <button class="preset-chip" data-preset="600">10 min</button>
+          <button class="preset-chip" data-preset="1200">20 min</button>
+        </div>
+
+        <div class="timer-controls">
+          <button class="btn-secondary" id="timerResetBtn">Reset</button>
+          <button class="btn-primary" id="timerStartBtn">Start</button>
+        </div>
+
+        <div class="settings-row">
+          <span class="section-label" style="margin:0;">Sound</span>
+          <select id="timerSound"></select>
+          <button class="icon-btn" id="timerSoundPreview" title="Preview sound">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"></path></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STOPWATCH TAB -->
+    <section class="tab-panel" id="tab-stopwatch">
+      <div class="sw-wrap">
+        <div class="sw-time" id="swTime">00:00</div>
+        <div class="sw-centis" id="swCentis">.00</div>
+        <div class="sw-controls">
+          <button class="btn-lap" id="swLapBtn" disabled>Lap</button>
+          <button class="btn-primary" id="swStartBtn">Start</button>
+        </div>
+        <div class="lap-list" id="lapList"></div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<nav class="tabbar">
+  <div class="tabbar-inner">
+    <button class="tab-btn active" data-tab="alarm">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.5 2.5"></path><path d="M5 3 2 6"></path><path d="M22 6l-3-3"></path></svg>
+      <span>Alarm</span>
+    </button>
+    <button class="tab-btn" data-tab="timer">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"></circle><path d="M12 13l3-2"></path><path d="M9 2h6"></path></svg>
+      <span>Timer</span>
+    </button>
+    <button class="tab-btn" data-tab="stopwatch">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="9"></circle><path d="M12 13V8"></path><path d="M9 2h6"></path><path d="M17.5 6.5l1.5-1.5"></path></svg>
+      <span>Stopwatch</span>
+    </button>
+  </div>
+</nav>
+
+<div class="ring-overlay" id="ringOverlay">
+  <div class="ring-pulse">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#1a1200" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="13" r="8"></circle>
+      <path d="M12 9v4l2.5 2.5"></path>
+      <path d="M5 3 2 6"></path>
+      <path d="M22 6l-3-3"></path>
+    </svg>
+  </div>
+  <div class="ring-time" id="ringTime">07:00</div>
+  <div class="ring-label" id="ringLabel">Alarm</div>
+  <div class="ring-actions">
+    <button class="btn-snooze" id="snoozeBtn">Snooze 5 min</button>
+    <button class="btn-stop" id="stopBtn">Stop</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  const DAY_LABELS = ['S','M','T','W','T','F','S'];
+
+  /* ============ SOUND ENGINE ============ */
+  let audioCtx = null;
+  function ensureAudio(){
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function tone(freq, type, duration, peakGain, delay){
+    delay = delay || 0;
+    const t0 = audioCtx.currentTime + delay;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(peakGain, t0 + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(t0);
+    osc.stop(t0 + duration + 0.05);
+  }
+  const SOUNDS = {
+    classic: { name: 'Classic Beep', play: ()=>{ ensureAudio(); tone(880,'sine',0.4,0.16); } },
+    chime:   { name: 'Morning Chime', play: ()=>{ ensureAudio(); tone(784,'sine',0.8,0.13,0); tone(988,'sine',0.9,0.11,0.12); tone(1175,'sine',1.0,0.09,0.26); } },
+    digital: { name: 'Digital Pulse', play: ()=>{ ensureAudio(); tone(1200,'square',0.09,0.08,0); tone(1200,'square',0.09,0.08,0.16); tone(1200,'square',0.09,0.08,0.32); } },
+    gentle:  { name: 'Gentle Rise', play: ()=>{ ensureAudio(); tone(523,'sine',1.1,0.1,0); tone(659,'sine',1.1,0.08,0.2); } },
+    bell:    { name: 'Bell Tone', play: ()=>{ ensureAudio(); tone(660,'triangle',1.2,0.14,0); tone(990,'triangle',1.0,0.06,0.02); } }
+  };
+  function populateSoundSelect(sel, current){
+    sel.innerHTML = Object.keys(SOUNDS).map(k=>`<option value="${k}" ${k===current?'selected':''}>${SOUNDS[k].name}</option>`).join('');
+  }
+  function playSound(id){ (SOUNDS[id] || SOUNDS.classic).play(); }
+
+  /* ============ TAB SWITCHING ============ */
+  const tabButtons = document.querySelectorAll('.tab-btn');
+  const tabPanels = document.querySelectorAll('.tab-panel');
+  tabButtons.forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      tabButtons.forEach(b=>b.classList.remove('active'));
+      tabPanels.forEach(p=>p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+    });
+  });
+
+  /* ============ SHARED CLOCK ============ */
+  function pad(n){ return n.toString().padStart(2,'0'); }
+  function formatTime(h,m){
+    const period = h >= 12 ? 'PM' : 'AM';
+    let h12 = h % 12; if(h12===0) h12=12;
+    return `${pad(h12)}:${pad(m)} ${period}`;
+  }
+
+  const topClock = document.getElementById('topClock');
+  const clockFace = document.getElementById('clockFace');
+  for(let i=0;i<60;i++){
+    const t = document.createElement('div');
+    t.className = 'tick' + (i%5===0 ? ' hour':'');
+    t.style.transform = `rotate(${i*6}deg)`;
+    clockFace.appendChild(t);
+  }
+  const handHour = document.getElementById('handHour');
+  const handMinute = document.getElementById('handMinute');
+  const handSecond = document.getElementById('handSecond');
+  const nextAlarmText = document.getElementById('nextAlarmText');
+
+  /* ============ ALARM STATE ============ */
+  let alarms = [
+    { id: 1, hour: 6, minute: 30, label: 'Morning run', days: [0,1,1,1,1,1,0], enabled: true, expanded: false, lastFired: null, sound: 'chime' },
+    { id: 2, hour: 8, minute: 0, label: 'Wake up', days: [0,0,0,0,0,0,0], enabled: true, expanded: false, lastFired: null, sound: 'classic' }
+  ];
+  let nextId = 3;
+  let editingId = null;
+  let showForm = false;
+  let snoozes = {};
+
+  let ringingContext = null; // {type:'alarm'|'timer', alarm?, sound}
+  let ringSoundInterval = null;
+
+  function updateClock(){
+    const now = new Date();
+    const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+    handHour.style.transform = `rotate(${(h%12)*30 + m*0.5}deg)`;
+    handMinute.style.transform = `rotate(${m*6 + s*0.1}deg)`;
+    handSecond.style.transform = `rotate(${s*6}deg)`;
+    let h12 = h % 12; if(h12===0) h12=12;
+    topClock.textContent = `${pad(h12)}:${pad(m)}:${pad(s)} ${h>=12?'PM':'AM'}`;
+    checkAlarms(now);
+    updateNextAlarmText(now);
+  }
+
+  function updateNextAlarmText(now){
+    const enabled = alarms.filter(a => a.enabled);
+    if(enabled.length === 0){ nextAlarmText.textContent = 'No alarms set'; return; }
+    let best = null, bestDiff = Infinity;
+    for(const a of enabled){
+      for(let dayOffset=0; dayOffset<8; dayOffset++){
+        const candidate = new Date(now);
+        candidate.setDate(now.getDate()+dayOffset);
+        candidate.setHours(a.hour, a.minute, 0, 0);
+        if(candidate <= now) continue;
+        const dow = candidate.getDay();
+        const hasDays = a.days.some(d=>d);
+        if(hasDays && !a.days[dow]) continue;
+        if(!hasDays && dayOffset>0) continue;
+        const diff = candidate - now;
+        if(diff < bestDiff){ bestDiff = diff; best = a; }
+        break;
+      }
+    }
+    if(!best){ nextAlarmText.textContent = 'No upcoming alarms'; return; }
+    const mins = Math.floor(bestDiff/60000);
+    const hrs = Math.floor(mins/60);
+    const remMins = mins % 60;
+    const timeStr = hrs > 0 ? `${hrs}h ${remMins}m` : `${remMins}m`;
+    nextAlarmText.innerHTML = `Next: <b>${formatTime(best.hour,best.minute)}</b> in ${timeStr}`;
+  }
+
+  function checkAlarms(now){
+    const key = `${now.getFullYear()}-${now.getMonth()}-${now.getDate()}-${now.getHours()}-${now.getMinutes()}`;
+    for(const a of alarms){
+      if(!a.enabled) continue;
+      if(now.getSeconds() !== 0) continue;
+      if(a.hour === now.getHours() && a.minute === now.getMinutes() && a.lastFired !== key){
+        const hasDays = a.days.some(d=>d);
+        const dow = now.getDay();
+        if(hasDays && !a.days[dow]) continue;
+        a.lastFired = key;
+        if(!hasDays) a.enabled = false;
+        startRinging({ type:'alarm', alarm:a, sound:a.sound, label:a.label||'Alarm', time:formatTime(a.hour,a.minute) });
+        renderAlarms();
+      }
+    }
+    const nowMs = Date.now();
+    for(const id in snoozes){
+      if(nowMs >= snoozes[id]){
+        const a = alarms.find(x=>x.id==id);
+        delete snoozes[id];
+        if(a) startRinging({ type:'alarm', alarm:a, sound:a.sound, label:a.label||'Alarm', time:formatTime(a.hour,a.minute) });
+      }
+    }
+  }
+
+  /* ============ RING OVERLAY (shared by alarm + timer) ============ */
+  const ringOverlay = document.getElementById('ringOverlay');
+  const ringTimeEl = document.getElementById('ringTime');
+  const ringLabelEl = document.getElementById('ringLabel');
+  const snoozeBtn = document.getElementById('snoozeBtn');
+  const stopBtn = document.getElementById('stopBtn');
+
+  function startRinging(ctx){
+    ringingContext = ctx;
+    ringTimeEl.textContent = ctx.time || '';
+    ringLabelEl.textContent = ctx.label || '';
+    snoozeBtn.style.display = ctx.type === 'alarm' ? 'block' : 'none';
+    ringOverlay.classList.add('show');
+    playSound(ctx.sound);
+    if(ringSoundInterval) clearInterval(ringSoundInterval);
+    ringSoundInterval = setInterval(()=>playSound(ctx.sound), 1600);
+  }
+  function stopRinging(){
+    if(ringSoundInterval) clearInterval(ringSoundInterval);
+    ringOverlay.classList.remove('show');
+    ringingContext = null;
+  }
+  stopBtn.addEventListener('click', stopRinging);
+  snoozeBtn.addEventListener('click', ()=>{
+    if(ringingContext && ringingContext.type === 'alarm'){
+      snoozes[ringingContext.alarm.id] = Date.now() + 5*60*1000;
+    }
+    stopRinging();
+  });
+
+  /* ============ ALARM RENDER ============ */
+  const alarmList = document.getElementById('alarmList');
+  const formArea = document.getElementById('formArea');
+
+  function dayString(days){
+    if(!days.some(d=>d)) return 'One time';
+    if(days.every(d=>d)) return 'Every day';
+    if(days[1]&&days[2]&&days[3]&&days[4]&&days[5]&&!days[0]&&!days[6]) return 'Weekdays';
+    if(days[0]&&days[6]&&!days[1]&&!days[2]&&!days[3]&&!days[4]&&!days[5]) return 'Weekends';
+    return days.map((d,i)=>d?DAY_LABELS[i]:null).filter(Boolean).join(' ');
+  }
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function renderAlarms(){
+    alarmList.innerHTML = '';
+    if(alarms.length === 0){
+      alarmList.innerHTML = `<div class="empty-state"><span>Quiet for now</span>No alarms yet — add one below.</div>`;
+    } else {
+      const sorted = [...alarms].sort((a,b) => (a.hour*60+a.minute) - (b.hour*60+b.minute));
+      for(const a of sorted){
+        const card = document.createElement('div');
+        card.className = 'alarm-card' + (a.enabled ? '' : ' disabled');
+        card.innerHTML = `
+          <div class="alarm-top">
+            <div class="alarm-time-wrap" data-id="${a.id}">
+              <div class="alarm-time">${formatTime(a.hour,a.minute)}</div>
+              <div class="alarm-meta">
+                <div class="alarm-label">${escapeHtml(a.label || 'Alarm')}</div>
+                <div class="alarm-days">${dayString(a.days)} · ${SOUNDS[a.sound]?SOUNDS[a.sound].name:'Classic Beep'}</div>
+              </div>
+            </div>
+            <div class="switch ${a.enabled?'on':''}" data-toggle="${a.id}"><div class="switch-knob"></div></div>
+          </div>
+          ${a.expanded ? `
+          <div class="alarm-actions">
+            <button data-edit="${a.id}">Edit</button>
+            <button class="delete" data-delete="${a.id}">Delete</button>
+          </div>` : ''}
+        `;
+        alarmList.appendChild(card);
+      }
+    }
+    alarmList.querySelectorAll('[data-toggle]').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        const a = alarms.find(x=>x.id===Number(el.dataset.toggle));
+        a.enabled = !a.enabled;
+        renderAlarms();
+      });
+    });
+    alarmList.querySelectorAll('[data-id]').forEach(el=>{
+      el.addEventListener('click', ()=>{
+        const a = alarms.find(x=>x.id===Number(el.dataset.id));
+        a.expanded = !a.expanded;
+        renderAlarms();
+      });
+    });
+    alarmList.querySelectorAll('[data-delete]').forEach(el=>{
+      el.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        alarms = alarms.filter(x=>x.id!==Number(el.dataset.delete));
+        renderAlarms();
+      });
+    });
+    alarmList.querySelectorAll('[data-edit]').forEach(el=>{
+      el.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        editingId = Number(el.dataset.edit);
+        showForm = true;
+        renderForm();
+      });
+    });
+    renderForm();
+  }
+
+  function renderForm(){
+    if(!showForm){
+      formArea.innerHTML = `<button class="add-btn" id="addBtn">+ Add alarm</button>`;
+      document.getElementById('addBtn').addEventListener('click', ()=>{
+        editingId = null;
+        showForm = true;
+        renderForm();
+      });
+      return;
+    }
+    const editing = editingId ? alarms.find(a=>a.id===editingId) : null;
+    const hour = editing ? editing.hour : 7;
+    const minute = editing ? editing.minute : 0;
+    const timeVal = `${pad(hour)}:${pad(minute)}`;
+    const label = editing ? editing.label : '';
+    const days = editing ? [...editing.days] : [0,0,0,0,0,0,0];
+    const soundVal = editing ? editing.sound : 'classic';
+
+    formArea.innerHTML = `
+      <div class="form-card">
+        <div class="field">
+          <label>Time</label>
+          <input type="time" id="fTime" value="${timeVal}">
+        </div>
+        <div class="field">
+          <label>Label</label>
+          <input type="text" id="fLabel" placeholder="e.g. Morning run" value="${escapeHtml(label)}">
+        </div>
+        <div class="field">
+          <label>Sound</label>
+          <div class="sound-row">
+            <select id="fSound"></select>
+            <button type="button" class="preview-btn" id="fSoundPreview">Preview</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>Repeat</label>
+          <div class="day-picker" id="dayPicker">
+            ${DAY_LABELS.map((d,i)=>`<button type="button" class="day-btn ${days[i]?'active':''}" data-day="${i}">${d}</button>`).join('')}
+          </div>
+        </div>
+        <div class="form-actions">
+          <button class="btn-cancel" id="cancelBtn">Cancel</button>
+          <button class="btn-save" id="saveBtn">${editing ? 'Save changes' : 'Add alarm'}</button>
+        </div>
+      </div>
+    `;
+    populateSoundSelect(document.getElementById('fSound'), soundVal);
+    document.getElementById('fSoundPreview').addEventListener('click', ()=>{
+      ensureAudio();
+      playSound(document.getElementById('fSound').value);
+    });
+
+    let selDays = days;
+    formArea.querySelectorAll('.day-btn').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const i = Number(btn.dataset.day);
+        selDays[i] = selDays[i] ? 0 : 1;
+        btn.classList.toggle('active');
+      });
+    });
+    document.getElementById('cancelBtn').addEventListener('click', ()=>{
+      showForm = false; editingId = null; renderAlarms();
+    });
+    document.getElementById('saveBtn').addEventListener('click', ()=>{
+      const [h,m] = document.getElementById('fTime').value.split(':').map(Number);
+      const lbl = document.getElementById('fLabel').value.trim();
+      const snd = document.getElementById('fSound').value;
+      if(editing){
+        editing.hour=h; editing.minute=m; editing.label=lbl; editing.days=selDays; editing.sound=snd; editing.expanded=false; editing.lastFired=null;
+      } else {
+        alarms.push({ id: nextId++, hour:h, minute:m, label:lbl, days:selDays, enabled:true, expanded:false, lastFired:null, sound:snd });
+      }
+      showForm = false; editingId = null; renderAlarms();
+    });
+  }
+
+  /* ============ TIMER ============ */
+  const ringProgress = document.getElementById('ringProgress');
+  const CIRC = 2 * Math.PI * 105;
+  ringProgress.setAttribute('stroke-dasharray', CIRC.toFixed(1));
+
+  const timerDisplay = document.getElementById('timerDisplay');
+  const timerStatus = document.getElementById('timerStatus');
+  const tHours = document.getElementById('tHours');
+  const tMinutes = document.getElementById('tMinutes');
+  const tSeconds = document.getElementById('tSeconds');
+  const timerInputsEl = document.getElementById('timerInputs');
+  const timerStartBtn = document.getElementById('timerStartBtn');
+  const timerResetBtn = document.getElementById('timerResetBtn');
+  const timerSoundSel = document.getElementById('timerSound');
+  populateSoundSelect(timerSoundSel, 'gentle');
+  document.getElementById('timerSoundPreview').addEventListener('click', ()=>{ ensureAudio(); playSound(timerSoundSel.value); });
+
+  let timer = { total: 300, remaining: 300, running: false, intervalId: null };
+
+  function getInputSeconds(){
+    const h = Math.max(0, Math.min(23, Number(tHours.value)||0));
+    const m = Math.max(0, Math.min(59, Number(tMinutes.value)||0));
+    const s = Math.max(0, Math.min(59, Number(tSeconds.value)||0));
+    return h*3600 + m*60 + s;
+  }
+  function formatHMS(total){
+    const h = Math.floor(total/3600);
+    const m = Math.floor((total%3600)/60);
+    const s = total%60;
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+  function renderTimer(){
+    timerDisplay.textContent = formatHMS(timer.remaining);
+    const frac = timer.total > 0 ? timer.remaining/timer.total : 0;
+    ringProgress.style.strokeDashoffset = (CIRC * (1-frac)).toFixed(1);
+    timerStatus.textContent = timer.running ? 'Running' : (timer.remaining===0 ? 'Done' : (timer.remaining===timer.total ? 'Ready' : 'Paused'));
+    timerStartBtn.textContent = timer.running ? 'Pause' : (timer.remaining < timer.total && timer.remaining > 0 ? 'Resume' : 'Start');
+    timerInputsEl.style.opacity = timer.running || (timer.remaining!==timer.total) ? '0.4' : '1';
+    tHours.disabled = tMinutes.disabled = tSeconds.disabled = timer.running || (timer.remaining!==timer.total && timer.remaining>0);
+  }
+
+  document.querySelectorAll('.preset-chip').forEach(chip=>{
+    chip.addEventListener('click', ()=>{
+      if(timer.running) return;
+      const secs = Number(chip.dataset.preset);
+      tHours.value = Math.floor(secs/3600);
+      tMinutes.value = Math.floor((secs%3600)/60);
+      tSeconds.value = secs%60;
+      timer.total = secs; timer.remaining = secs;
+      renderTimer();
+    });
+  });
+  [tHours,tMinutes,tSeconds].forEach(inp=>{
+    inp.addEventListener('input', ()=>{
+      if(timer.running) return;
+      const secs = getInputSeconds();
+      timer.total = secs; timer.remaining = secs;
+      renderTimer();
+    });
+  });
+
+  timerStartBtn.addEventListener('click', ()=>{
+    ensureAudio();
+    if(timer.remaining <= 0){
+      const secs = getInputSeconds();
+      if(secs<=0) return;
+      timer.total = secs; timer.remaining = secs;
+    }
+    timer.running = !timer.running;
+    if(timer.running){
+      timer.intervalId = setInterval(()=>{
+        timer.remaining--;
+        if(timer.remaining <= 0){
+          timer.remaining = 0;
+          timer.running = false;
+          clearInterval(timer.intervalId);
+          renderTimer();
+          startRinging({ type:'timer', sound:timerSoundSel.value, label:'Timer finished', time: formatHMS(timer.total) });
+          return;
+        }
+        renderTimer();
+      }, 1000);
+    } else {
+      clearInterval(timer.intervalId);
+    }
+    renderTimer();
+  });
+  timerResetBtn.addEventListener('click', ()=>{
+    clearInterval(timer.intervalId);
+    timer.running = false;
+    const secs = getInputSeconds();
+    timer.total = secs; timer.remaining = secs;
+    renderTimer();
+  });
+
+  /* ============ STOPWATCH ============ */
+  const swTime = document.getElementById('swTime');
+  const swCentis = document.getElementById('swCentis');
+  const swStartBtn = document.getElementById('swStartBtn');
+  const swLapBtn = document.getElementById('swLapBtn');
+  const lapList = document.getElementById('lapList');
+
+  let sw = { elapsed: 0, running: false, startTs: 0, intervalId: null, laps: [] };
+
+  function formatSW(ms){
+    const totalCs = Math.floor(ms/10);
+    const cs = totalCs % 100;
+    const totalSec = Math.floor(totalCs/100);
+    const s = totalSec % 60;
+    const m = Math.floor(totalSec/60);
+    return { main: `${pad(m)}:${pad(s)}`, centis: `.${pad(cs)}` };
+  }
+  function renderSW(){
+    const f = formatSW(sw.elapsed);
+    swTime.textContent = f.main;
+    swCentis.textContent = f.centis;
+    swStartBtn.textContent = sw.running ? 'Stop' : (sw.elapsed>0 ? 'Resume' : 'Start');
+    swStartBtn.className = sw.running ? 'btn-stopwatch-stop' : 'btn-primary';
+    swLapBtn.disabled = !sw.running;
+    swLapBtn.textContent = sw.running ? 'Lap' : (sw.laps.length>0 ? 'Reset' : 'Lap');
+    if(!sw.running && sw.laps.length>0) swLapBtn.disabled = false;
+  }
+  function renderLaps(){
+    if(sw.laps.length===0){ lapList.innerHTML=''; return; }
+    let fastest=Infinity, slowest=-Infinity;
+    sw.laps.forEach(l=>{ if(l.duration<fastest) fastest=l.duration; if(l.duration>slowest) slowest=l.duration; });
+    lapList.innerHTML = sw.laps.slice().reverse().map(l=>{
+      let cls = '';
+      if(sw.laps.length>1){
+        if(l.duration===fastest) cls='fastest';
+        else if(l.duration===slowest) cls='slowest';
+      }
+      const df = formatSW(l.duration);
+      const tf = formatSW(l.total);
+      return `<div class="lap-row ${cls}"><span class="lap-num">Lap ${l.num}</span><span class="lap-time">${df.main}${df.centis}</span><span class="lap-time" style="color:var(--text-faint)">${tf.main}${tf.centis}</span></div>`;
+    }).join('');
+  }
+
+  swStartBtn.addEventListener('click', ()=>{
+    if(sw.running){
+      sw.running = false;
+      clearInterval(sw.intervalId);
+    } else {
+      sw.startTs = Date.now() - sw.elapsed;
+      sw.running = true;
+      sw.intervalId = setInterval(()=>{
+        sw.elapsed = Date.now() - sw.startTs;
+        renderSW();
+      }, 30);
+    }
+    renderSW();
+  });
+  swLapBtn.addEventListener('click', ()=>{
+    if(sw.running){
+      const prevTotal = sw.laps.length>0 ? sw.laps[sw.laps.length-1].total : 0;
+      sw.laps.push({ num: sw.laps.length+1, total: sw.elapsed, duration: sw.elapsed - prevTotal });
+      renderLaps();
+    } else {
+      sw.elapsed = 0; sw.laps = [];
+      renderSW(); renderLaps();
+    }
+  });
+
+  /* ============ BOOT ============ */
+  renderAlarms();
+  renderTimer();
+  renderSW();
+  updateClock();
+  setInterval(updateClock, 1000);
+})();
+</script>
+
+</body>
+</html>

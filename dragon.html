@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Dragon Runner</title>
+<style>
+  :root {
+    --sky-day: #f5f7fa;
+    --sky-night: #0f172a;
+    --ground: #535353;
+    --text: #333;
+    --accent: #ef6c00;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: var(--sky-day);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    color: var(--text);
+    gap: 10px;
+    padding: 20px;
+    transition: background 0.5s ease;
+  }
+  body.night {
+    background: var(--sky-night);
+    color: #e2e8f0;
+  }
+  h1 {
+    margin: 0;
+    letter-spacing: 1px;
+    font-size: 24px;
+  }
+  .hud {
+    display: flex;
+    gap: 24px;
+    font-size: 16px;
+    font-weight: 700;
+    font-family: 'Courier New', monospace;
+  }
+  #game {
+    background: transparent;
+    border-bottom: 3px solid currentColor;
+    display: block;
+    cursor: pointer;
+  }
+  .hint {
+    font-size: 13px;
+    opacity: 0.7;
+    text-align: center;
+  }
+  #startMsg {
+    position: relative;
+    font-size: 14px;
+    font-weight: 700;
+    opacity: 0.85;
+  }
+  button {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 8px 18px;
+    font-size: 14px;
+    font-weight: 700;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .back-link {
+    align-self: flex-start;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+    text-decoration: none;
+    opacity: 0.85;
+  }
+  .back-link:hover { opacity: 1; }
+</style>
+</head>
+<body>
+
+<a class="back-link" href="index.html">&larr; Drawer</a>
+<h1>🐉 Dragon Runner</h1>
+<div class="hud">
+  <div>Score: <span id="score">0</span></div>
+  <div>Best: <span id="best">0</span></div>
+</div>
+
+<canvas id="game" width="600" height="200"></canvas>
+
+<p class="hint" id="startMsg">Press SPACE / ↑ / Tap to jump — and start the run</p>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const groundY = H - 30;
+
+const scoreEl = document.getElementById('score');
+const bestEl = document.getElementById('best');
+const startMsg = document.getElementById('startMsg');
+
+let best = parseInt(localStorage.getItem('dragonBest') || '0', 10);
+bestEl.textContent = best;
+
+// Dragon (player)
+const dragon = {
+  x: 60,
+  y: groundY,
+  w: 44,
+  h: 40,
+  vy: 0,
+  jumping: false,
+  wing: 0
+};
+
+const GRAVITY = 0.9;
+const JUMP_VELOCITY = -14.5;
+const GROUND_H = 30;
+
+let obstacles = [];
+let speed = 6;
+let score = 0;
+let frame = 0;
+let running = false;
+let gameOver = false;
+let nightMode = false;
+let groundOffset = 0;
+
+function resetGame() {
+  dragon.y = groundY;
+  dragon.vy = 0;
+  dragon.jumping = false;
+  obstacles = [];
+  speed = 6;
+  score = 0;
+  frame = 0;
+  gameOver = false;
+  nightMode = false;
+  document.body.classList.remove('night');
+  scoreEl.textContent = 0;
+}
+
+function jump() {
+  if (!running) {
+    running = true;
+    startMsg.style.visibility = 'hidden';
+    loop();
+    return;
+  }
+  if (gameOver) {
+    resetGame();
+    running = true;
+    loop();
+    return;
+  }
+  if (!dragon.jumping) {
+    dragon.vy = JUMP_VELOCITY;
+    dragon.jumping = true;
+  }
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code === 'ArrowUp') {
+    e.preventDefault();
+    jump();
+  }
+});
+canvas.addEventListener('mousedown', jump);
+canvas.addEventListener('touchstart', (e) => { e.preventDefault(); jump(); }, { passive: false });
+
+function spawnObstacle() {
+  const type = Math.random();
+  if (type < 0.7) {
+    // hurdle (spike/rock) on ground
+    const size = 30 + Math.random() * 20;
+    obstacles.push({
+      x: W + 10,
+      y: groundY - size + 10,
+      w: size * 0.7,
+      h: size,
+      type: 'hurdle'
+    });
+  } else {
+    // flying obstacle (bird) — must duck via timing/jump differently, but keep simple: mid-air block
+    const h = 24;
+    obstacles.push({
+      x: W + 10,
+      y: groundY - 70 - Math.random() * 30,
+      w: 34,
+      h: h,
+      type: 'flyer'
+    });
+  }
+}
+
+function update() {
+  frame++;
+
+  // gravity & jump physics
+  dragon.vy += GRAVITY;
+  dragon.y += dragon.vy;
+  if (dragon.y > groundY) {
+    dragon.y = groundY;
+    dragon.vy = 0;
+    dragon.jumping = false;
+  }
+  dragon.wing = Math.sin(frame * 0.4) * 6;
+
+  // spawn obstacles
+  const spawnRate = Math.max(55, 100 - Math.floor(speed * 4));
+  if (frame % spawnRate === 0) {
+    spawnObstacle();
+  }
+
+  // move obstacles
+  obstacles.forEach(o => o.x -= speed);
+  obstacles = obstacles.filter(o => o.x + o.w > -10);
+
+  // ground scroll
+  groundOffset -= speed;
+  if (groundOffset <= -40) groundOffset = 0;
+
+  // increase difficulty
+  if (frame % 300 === 0) speed += 0.5;
+
+  // score
+  if (frame % 6 === 0) {
+    score++;
+    scoreEl.textContent = score;
+  }
+
+  // night mode toggle every 700 points cycle
+  nightMode = Math.floor(score / 500) % 2 === 1;
+  document.body.classList.toggle('night', nightMode);
+
+  // collision detection
+  const dHitbox = { x: dragon.x + 6, y: dragon.y - dragon.h + 6, w: dragon.w - 12, h: dragon.h - 10 };
+  for (const o of obstacles) {
+    const oHitbox = { x: o.x, y: o.y - o.h, w: o.w, h: o.h };
+    if (
+      dHitbox.x < oHitbox.x + oHitbox.w &&
+      dHitbox.x + dHitbox.w > oHitbox.x &&
+      dHitbox.y < oHitbox.y + oHitbox.h &&
+      dHitbox.y + dHitbox.h > oHitbox.y
+    ) {
+      triggerGameOver();
+    }
+  }
+}
+
+function triggerGameOver() {
+  gameOver = true;
+  running = false;
+  if (score > best) {
+    best = score;
+    localStorage.setItem('dragonBest', best);
+    bestEl.textContent = best;
+  }
+}
+
+function drawGround() {
+  ctx.strokeStyle = ctx.fillStyle = nightMode ? '#e2e8f0' : '#535353';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, groundY + 2);
+  ctx.lineTo(W, groundY + 2);
+  ctx.stroke();
+
+  // little tick marks scrolling
+  for (let x = groundOffset; x < W; x += 40) {
+    ctx.fillRect(x, groundY + 6, 16, 2);
+  }
+}
+
+function drawDragon() {
+  const x = dragon.x, y = dragon.y;
+  ctx.save();
+  ctx.translate(x, y);
+  const color = nightMode ? '#f97316' : '#16a34a';
+  ctx.fillStyle = color;
+
+  // body
+  ctx.beginPath();
+  ctx.ellipse(-2, -18, 16, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // head
+  ctx.beginPath();
+  ctx.ellipse(16, -24, 10, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // snout
+  ctx.beginPath();
+  ctx.moveTo(24, -24);
+  ctx.lineTo(34, -22);
+  ctx.lineTo(24, -19);
+  ctx.closePath();
+  ctx.fill();
+
+  // eye
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(19, -26, 1.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // wing (animated)
+  ctx.fillStyle = nightMode ? '#fb923c' : '#22c55e';
+  ctx.save();
+  ctx.translate(-4, -22);
+  ctx.rotate((dragon.wing * Math.PI) / 180);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(-14, -14);
+  ctx.lineTo(-4, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // tail
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(-16, -14);
+  ctx.lineTo(-30, -6);
+  ctx.lineTo(-16, -8);
+  ctx.closePath();
+  ctx.fill();
+
+  // legs
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  const legOffset = dragon.jumping ? 0 : Math.sin(frame * 0.6) * 4;
+  ctx.beginPath();
+  ctx.moveTo(-6, -6);
+  ctx.lineTo(-6 + legOffset, 4);
+  ctx.moveTo(6, -6);
+  ctx.lineTo(6 - legOffset, 4);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawObstacle(o) {
+  ctx.fillStyle = nightMode ? '#facc15' : '#7c2d12';
+  if (o.type === 'hurdle') {
+    // spiky hurdle
+    ctx.beginPath();
+    ctx.moveTo(o.x, o.y + o.h - 10);
+    ctx.lineTo(o.x + o.w / 2, o.y - o.h + 10);
+    ctx.lineTo(o.x + o.w, o.y + o.h - 10);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    // flyer (bird-ish)
+    ctx.beginPath();
+    ctx.ellipse(o.x + o.w / 2, o.y - o.h / 2, o.w / 2, o.h / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(o.x, o.y - o.h / 2);
+    ctx.lineTo(o.x - 8, o.y - o.h / 2 - 8 + Math.sin(frame * 0.3) * 6);
+    ctx.lineTo(o.x + 4, o.y - o.h / 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  drawGround();
+  obstacles.forEach(drawObstacle);
+  drawDragon();
+
+  if (gameOver) {
+    ctx.fillStyle = nightMode ? '#e2e8f0' : '#333';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('GAME OVER', W / 2, H / 2 - 10);
+    ctx.font = '14px sans-serif';
+    ctx.fillText('Press SPACE / Tap to restart', W / 2, H / 2 + 14);
+  }
+}
+
+function loop() {
+  if (!running) return;
+  update();
+  draw();
+  if (running) requestAnimationFrame(loop);
+  else draw();
+}
+
+resetGame();
+draw();
+</script>
+
+</body>
+</html>

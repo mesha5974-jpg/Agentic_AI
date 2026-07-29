@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0">
+<meta name="theme-color" content="#14162b">
+<title>Daybreak Suite — Four Small Tools</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root{
+  --bg-night:#14162b;
+  --bg-night-2:#1b1e3d;
+  --bg-card:#1e2142;
+  --bg-card-hover:#262a52;
+  --accent-amber:#f2a65a;
+  --accent-amber-dim:#c9803e;
+  --accent-coral:#f0827d;
+  --accent-mint:#7dd3a8;
+  --text-cream:#f6f1e7;
+  --text-muted:#9498be;
+  --text-faint:#5c6089;
+  --border-subtle:rgba(246,241,231,0.08);
+  --border-strong:rgba(246,241,231,0.16);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  min-height:100vh;
+  font-family:'Inter',sans-serif;
+  background:
+    radial-gradient(ellipse 900px 500px at 50% 120%, rgba(242,166,90,0.14), transparent 60%),
+    linear-gradient(180deg, var(--bg-night) 0%, var(--bg-night-2) 55%, #201c3a 100%);
+  color:var(--text-cream);
+  display:flex;
+  justify-content:center;
+}
+.wrap{width:100%;max-width:760px;padding:0 22px 60px;}
+
+/* top strip: system-status ticker, the signature element */
+.ticker-outer{
+  margin:0 -22px 0;
+  overflow:hidden;
+  border-bottom:1px solid var(--border-subtle);
+  background:rgba(20,22,43,0.6);
+}
+.ticker{
+  display:flex;
+  gap:48px;
+  white-space:nowrap;
+  font-family:'JetBrains Mono',monospace;
+  font-size:11px;
+  letter-spacing:0.14em;
+  color:var(--text-faint);
+  text-transform:uppercase;
+  padding:9px 22px;
+  animation:scroll 22s linear infinite;
+}
+.ticker span b{color:var(--accent-amber);}
+@keyframes scroll{ from{ transform:translateX(0); } to{ transform:translateX(-50%); } }
+@media (prefers-reduced-motion: reduce){ .ticker{ animation:none; } }
+
+header{
+  padding:44px 0 30px;
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+.eyebrow{
+  font-family:'JetBrains Mono',monospace;
+  font-size:11px;
+  letter-spacing:0.18em;
+  text-transform:uppercase;
+  color:var(--accent-amber);
+}
+h1{
+  font-family:'Fraunces',serif;
+  font-weight:500;
+  font-size:40px;
+  letter-spacing:0.01em;
+  line-height:1.1;
+}
+h1 span{color:var(--accent-amber);}
+.sub{
+  color:var(--text-muted);
+  font-size:15px;
+  max-width:46ch;
+  line-height:1.55;
+}
+
+.rack{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:14px;
+  margin-top:8px;
+}
+@media (max-width:560px){ .rack{ grid-template-columns:1fr; } }
+
+.card{
+  position:relative;
+  background:var(--bg-card);
+  border:1px solid var(--border-subtle);
+  border-radius:18px;
+  padding:22px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+  text-decoration:none;
+  color:inherit;
+  transition:background 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+.card:hover{ background:var(--bg-card-hover); border-color:var(--border-strong); transform:translateY(-2px); }
+.card:focus-visible{ outline:2px solid var(--accent-amber); outline-offset:3px; }
+
+.card-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.card-index{
+  font-family:'JetBrains Mono',monospace;
+  font-size:10.5px;
+  letter-spacing:0.1em;
+  color:var(--text-faint);
+}
+.card-glyph{
+  width:44px;height:44px;
+  border-radius:12px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;
+  flex-shrink:0;
+}
+.g-amber{ background:rgba(242,166,90,0.14); }
+.g-mint{ background:rgba(125,211,168,0.14); }
+.g-coral{ background:rgba(240,130,125,0.14); }
+.g-blue{ background:rgba(148,152,190,0.16); }
+
+.card-title{ font-family:'Fraunces',serif; font-size:19px; font-weight:500; }
+.card-desc{ font-size:13px; color:var(--text-muted); line-height:1.5; flex:1; }
+.card-cta{
+  font-family:'JetBrains Mono',monospace;
+  font-size:11px;
+  letter-spacing:0.08em;
+  text-transform:uppercase;
+  color:var(--text-faint);
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+.card:hover .card-cta{ color:var(--accent-amber); }
+.card-cta svg{ transition:transform 0.15s ease; }
+.card:hover .card-cta svg{ transform:translateX(3px); }
+
+.status-dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--accent-mint);
+  box-shadow:0 0 6px rgba(125,211,168,0.8);
+  flex-shrink:0;
+  margin-top:3px;
+}
+
+footer{
+  margin-top:40px;
+  padding-top:20px;
+  border-top:1px solid var(--border-subtle);
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  font-family:'JetBrains Mono',monospace;
+  font-size:11px;
+  color:var(--text-faint);
+  letter-spacing:0.04em;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="ticker-outer">
+    <div class="ticker">
+      <span>04 apps bundled — <b>calculator</b> / <b>daybreak</b> / <b>dragon runner</b> / <b>snake</b></span>
+      <span>built with vanilla HTML, CSS &amp; JS — no build step</span>
+      <span>04 apps bundled — <b>calculator</b> / <b>daybreak</b> / <b>dragon runner</b> / <b>snake</b></span>
+      <span>built with vanilla HTML, CSS &amp; JS — no build step</span>
+    </div>
+  </div>
+
+  <header>
+    <div class="eyebrow">A small personal toolkit</div>
+    <h1>Four tools,<br>one <span>drawer</span>.</h1>
+    <p class="sub">A calculator, a clock with alarms/timer/stopwatch, and two arcade games — merged into a single site you can open from anywhere.</p>
+  </header>
+
+  <div class="rack">
+
+    <a class="card" href="calculator.html">
+      <div class="card-top">
+        <div class="card-glyph g-amber">🧮</div>
+        <div class="card-index">01 / UTILITY</div>
+      </div>
+      <div class="card-title">Calculator</div>
+      <p class="card-desc">Add, subtract, multiply and divide — a clean on-screen keypad for everyday sums.</p>
+      <div class="card-cta">Open <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5H11M11 5L7 1M11 5L7 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </a>
+
+    <a class="card" href="alarm.html">
+      <div class="card-top">
+        <div class="card-glyph g-coral">⏰</div>
+        <div class="card-index">02 / TIME</div>
+      </div>
+      <div class="card-title">Daybreak</div>
+      <p class="card-desc">Alarms, a countdown timer and a stopwatch with laps, wrapped in one calm night-mode app.</p>
+      <div class="card-cta">Open <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5H11M11 5L7 1M11 5L7 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </a>
+
+    <a class="card" href="dragon.html">
+      <div class="card-top">
+        <div class="card-glyph g-mint">🐉</div>
+        <div class="card-index">03 / GAME</div>
+      </div>
+      <div class="card-title">Dragon Runner</div>
+      <p class="card-desc">An endless side-scroller — jump the hurdles and dodge flyers as the run speeds up.</p>
+      <div class="card-cta">Open <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5H11M11 5L7 1M11 5L7 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </a>
+
+    <a class="card" href="snake.html">
+      <div class="card-top">
+        <div class="card-glyph g-blue">🐍</div>
+        <div class="card-index">04 / GAME</div>
+      </div>
+      <div class="card-title">Snake</div>
+      <p class="card-desc">The classic grid-crawler — steer with arrows or WASD, eat apples, don't double back.</p>
+      <div class="card-cta">Open <svg width="12" height="10" viewBox="0 0 12 10" fill="none"><path d="M1 5H11M11 5L7 1M11 5L7 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </a>
+
+  </div>
+
+  <footer>
+    <span>Daybreak Suite</span>
+    <span>4/4 apps online</span>
+  </footer>
+
+</div>
+</body>
+</html>
